@@ -1,0 +1,1632 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Mind Map - With Images</title>
+    <link rel="stylesheet" type="text/css" href="test/mapjs-default-styles.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        * {
+            font-family: 'Inter', sans-serif !important;
+        }
+        /* Keep monospace for code */
+        code, pre, textarea, .editor-textarea {
+            font-family: 'Courier New', monospace !important;
+        }
+        body {
+            margin: 0;
+            padding: 20px;
+            font-family: 'Inter', sans-serif;
+        }
+        h1 {
+            margin: 0 0 10px 0;
+        }
+        .toolbar {
+            background: #2196F3;
+            padding: 10px;
+            margin-bottom: 10px;
+            border-radius: 5px;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .toolbar button, .toolbar label {
+            background: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 3px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 13px;
+        }
+        .toolbar button:hover, .toolbar label:hover {
+            background: #e3f2fd;
+        }
+        .toolbar input[type="file"] {
+            display: none;
+        }
+        .instructions {
+            background: #e7f3ff;
+            padding: 15px;
+            margin-bottom: 15px;
+            border-radius: 5px;
+        }
+        .instructions code {
+            background: #fff;
+            padding: 2px 6px;
+            border-radius: 3px;
+            color: #d63384;
+            font-size: 12px;
+        }
+        .status {
+            background: #fff3cd;
+            padding: 10px;
+            margin-bottom: 10px;
+            border-radius: 5px;
+            border: 1px solid #ffc107;
+            font-size: 14px;
+        }
+        #container {
+            width: 100%;
+            height: calc(100vh - 180px);
+            border: 3px solid #4CAF50;
+            background: #fafafa;
+        }
+        #container.drag-over {
+            border-color: #FF9800;
+            background: #fff3e0;
+        }
+        .mapjs-node {
+            white-space: normal !important;
+            min-width: 100px !important;
+            max-width: 400px !important;
+            max-height: 150px !important;
+            overflow: hidden !important;
+            padding: 10px 20px !important;
+            cursor: pointer;
+            font-family: 'Inter', sans-serif !important;
+            position: relative;
+        }
+        /* Fade effect for truncated content */
+        .mapjs-node.truncated::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 30px;
+            background: linear-gradient(transparent, rgba(255,255,255,0.9));
+            pointer-events: none;
+        }
+        /* Expanded mode - no height limit */
+        #container.expanded-nodes .mapjs-node {
+            max-height: none !important;
+            overflow: visible !important;
+        }
+        #container.expanded-nodes .mapjs-node.truncated::after {
+            display: none;
+        }
+        .mapjs-node span,
+        .mapjs-node span[data-mapjs-role=title],
+        span[data-mapjs-role=title] {
+            font-family: 'Inter', sans-serif !important;
+            word-wrap: break-word !important;
+            overflow-wrap: break-word !important;
+        }
+        .mapjs-node .katex {
+            font-size: 1.15em;
+        }
+
+        /* Image display in nodes */
+        .node-image {
+            display: block;
+            max-width: 300px;
+            max-height: 200px;
+            margin: 5px auto;
+            border: 2px solid #ddd;
+            border-radius: 4px;
+        }
+
+        /* Editor Modal */
+        .editor-modal {
+            display: none;
+            position: fixed;
+            z-index: 10000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.6);
+            animation: fadeIn 0.2s;
+        }
+        .editor-modal.show {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        .editor-content {
+            background-color: white;
+            border-radius: 8px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+            width: 90%;
+            max-width: 800px;
+            max-height: 85vh;
+            display: flex;
+            flex-direction: column;
+            animation: slideIn 0.3s;
+        }
+        @keyframes slideIn {
+            from { transform: translateY(-50px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        .editor-header {
+            background: #2196F3;
+            color: white;
+            padding: 15px 20px;
+            border-radius: 8px 8px 0 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .editor-header h2 {
+            margin: 0;
+            font-size: 18px;
+        }
+        .editor-close {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 24px;
+            cursor: pointer;
+            padding: 0;
+            width: 30px;
+            height: 30px;
+            line-height: 30px;
+            text-align: center;
+            border-radius: 50%;
+        }
+        .editor-close:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+        .editor-body {
+            padding: 20px;
+            overflow-y: auto;
+            flex: 1;
+        }
+        .editor-textarea {
+            width: 100%;
+            min-height: 100px;
+            padding: 12px;
+            font-size: 16px;
+            font-family: 'Courier New', monospace;
+            border: 2px solid #ddd;
+            border-radius: 4px;
+            resize: vertical;
+            box-sizing: border-box;
+        }
+        .editor-textarea:focus {
+            outline: none;
+            border-color: #2196F3;
+        }
+        .editor-image-section {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f5f5f5;
+            border-radius: 4px;
+            border: 2px dashed #ddd;
+        }
+        .editor-image-section h3 {
+            margin: 0 0 10px 0;
+            font-size: 14px;
+            color: #666;
+        }
+        .editor-image-preview {
+            margin-top: 10px;
+            text-align: center;
+        }
+        .editor-image-preview img {
+            max-width: 100%;
+            max-height: 300px;
+            border: 2px solid #ddd;
+            border-radius: 4px;
+        }
+        .editor-image-controls {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        .editor-image-controls button {
+            flex: 1;
+            padding: 8px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 13px;
+        }
+        .btn-paste {
+            background: #4CAF50;
+            color: white;
+        }
+        .btn-paste:hover {
+            background: #45a049;
+        }
+        .btn-remove {
+            background: #f44336;
+            color: white;
+        }
+        .btn-remove:hover {
+            background: #da190b;
+        }
+        .editor-preview {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f5f5f5;
+            border-radius: 4px;
+            border: 2px solid #ddd;
+            min-height: 50px;
+        }
+        .editor-preview-label {
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: #666;
+            font-size: 14px;
+        }
+        .editor-preview-content {
+            font-size: 18px;
+            line-height: 1.6;
+            word-wrap: break-word;
+            font-family: 'Inter', sans-serif;
+        }
+
+        /* Markdown styling in preview */
+        .editor-preview-content ul,
+        .editor-preview-content ol {
+            margin: 10px 0;
+            padding-left: 30px;
+        }
+        .editor-preview-content li {
+            margin: 5px 0;
+        }
+        .editor-preview-content code {
+            background: #f5f5f5;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: 'Courier New', monospace;
+            color: #d63384;
+            font-size: 0.9em;
+        }
+        .editor-preview-content pre {
+            background: #f5f5f5;
+            padding: 12px;
+            border-radius: 4px;
+            overflow-x: auto;
+            border: 1px solid #ddd;
+        }
+        .editor-preview-content pre code {
+            background: none;
+            padding: 0;
+            color: #333;
+            font-size: 0.95em;
+        }
+        .editor-preview-content h1,
+        .editor-preview-content h2,
+        .editor-preview-content h3 {
+            margin-top: 15px;
+            margin-bottom: 10px;
+        }
+        .editor-preview-content blockquote {
+            border-left: 4px solid #ddd;
+            margin: 10px 0;
+            padding-left: 15px;
+            color: #666;
+        }
+        .editor-footer {
+            padding: 15px 20px;
+            border-top: 1px solid #ddd;
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+        }
+        .editor-footer button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 14px;
+        }
+        .btn-save {
+            background: #4CAF50;
+            color: white;
+        }
+        .btn-save:hover {
+            background: #45a049;
+        }
+        .btn-cancel {
+            background: #f44336;
+            color: white;
+        }
+        .btn-cancel:hover {
+            background: #da190b;
+        }
+        .editor-help {
+            margin-top: 10px;
+            padding: 10px;
+            background: #e3f2fd;
+            border-radius: 4px;
+            font-size: 12px;
+            color: #0277bd;
+        }
+
+        /* Search functionality */
+        .search-box {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            background: white;
+            padding: 5px 10px;
+            border-radius: 3px;
+        }
+        .search-box input {
+            border: 1px solid #ddd;
+            padding: 6px 10px;
+            border-radius: 3px;
+            font-size: 13px;
+            width: 200px;
+        }
+        .search-box input:focus {
+            outline: none;
+            border-color: #2196F3;
+        }
+        .search-box button {
+            background: #2196F3 !important;
+            color: white !important;
+            padding: 6px 12px !important;
+            font-size: 12px !important;
+            margin: 0 !important;
+        }
+        .search-box button:hover {
+            background: #1976D2 !important;
+        }
+        .search-box button:disabled {
+            background: #ccc !important;
+            cursor: not-allowed;
+        }
+        .search-results-info {
+            color: #333;
+            font-size: 13px;
+            font-weight: normal;
+        }
+        .file-path-display {
+            background: rgba(255,255,255,0.2);
+            color: white;
+            padding: 6px 12px;
+            border-radius: 3px;
+            font-size: 12px;
+            max-width: 300px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .file-path-display #currentFileName {
+            font-weight: bold;
+        }
+
+        /* Highlight search matches */
+        .mapjs-node.search-match {
+            box-shadow: 0 0 0 3px #FFD700 !important;
+            animation: pulse 1s ease-in-out;
+        }
+        .mapjs-node.search-current {
+            box-shadow: 0 0 0 4px #FF6B00 !important;
+            animation: pulse 1s ease-in-out infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+    </style>
+</head>
+<body>
+    <h1 style="font-family: 'Inter', sans-serif;">Mind Map - Math + Images</h1>
+
+    <div class="toolbar">
+        <button onclick="saveToJSON()">💾 Save</button>
+        <button onclick="saveAsJSON()">💾 Save As...</button>
+        <button onclick="exportToZIP()">📦 Export ZIP</button>
+        <label for="loadFile">📂 Load</label>
+        <input type="file" id="loadFile" accept=".mup,.json,.zip" onchange="loadFromFile(event)">
+        <button onclick="exportToMarkdown()">📝 Export MD</button>
+        <button onclick="mapModel.collapseAll('toolbar')">⊟ Collapse All</button>
+        <button onclick="mapModel.expandAll('toolbar')">⊞ Expand All</button>
+        <button onclick="toggleNodeMode()" id="nodeModeBtn">📐 Compact Nodes</button>
+
+        <div class="search-box">
+            <span>🔍</span>
+            <input type="text" id="searchInput" placeholder="Search nodes..." onkeydown="handleSearchKeydown(event)">
+            <button onclick="searchNodes()" id="searchBtn">Search</button>
+            <button onclick="navigateSearch(-1)" id="prevBtn" disabled>◀</button>
+            <button onclick="navigateSearch(1)" id="nextBtn" disabled>▶</button>
+            <span class="search-results-info" id="searchInfo"></span>
+        </div>
+
+        <span class="file-path-display" id="filePathDisplay" title="Current file">
+            📄 <span id="currentFileName">Untitled.mup</span>
+        </span>
+        <span style="color: white; margin-left: auto; font-size: 13px;">
+            <strong>Space/F2</strong> to edit | <strong>Ctrl+C/V</strong> copy/paste (works across tabs!)
+        </span>
+    </div>
+
+    <div class="status" id="status">Status: Ready</div>
+
+    <div id="container" tabindex="1"></div>
+
+    <!-- Editor Modal -->
+    <div id="editorModal" class="editor-modal">
+        <div class="editor-content">
+            <div class="editor-header">
+                <h2>📝 Edit Node</h2>
+                <button class="editor-close" onclick="closeEditor()">&times;</button>
+            </div>
+            <div class="editor-body">
+                <textarea id="editorTextarea" class="editor-textarea" placeholder="Type text... Use $math$ for formulas"></textarea>
+
+                <div class="editor-help">
+                    <strong>Math:</strong> <code>$E=mc^2$</code> <code>$$\frac{a}{b}$$</code> |
+                    <strong>Markdown:</strong> <code>- bullet</code> <code>`code`</code> <code>```code block```</code> |
+                    <strong>Image:</strong> Ctrl+V to paste
+                </div>
+
+                <div class="editor-image-section">
+                    <h3>🖼️ Image (optional)</h3>
+                    <div class="editor-image-controls">
+                        <button class="btn-paste" onclick="pasteImageFromClipboard()">📋 Paste Image (Ctrl+V)</button>
+                        <button class="btn-remove" onclick="removeImage()" id="removeImageBtn" style="display:none;">🗑️ Remove Image</button>
+                    </div>
+                    <div class="editor-image-preview" id="imagePreview"></div>
+                </div>
+
+                <div class="editor-preview">
+                    <div class="editor-preview-label">Preview:</div>
+                    <div id="editorPreview" class="editor-preview-content">Preview will appear here...</div>
+                </div>
+            </div>
+            <div class="editor-footer">
+                <button class="btn-cancel" onclick="closeEditor()">Cancel</button>
+                <button class="btn-save" onclick="saveEditor()">Save (Ctrl+Enter)</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="lib/dependencies.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+    <script src="src/mapjs.js"></script>
+    <script src="src/observable.js"></script>
+    <script src="src/url-helper.js"></script>
+    <script src="src/content.js"></script>
+    <script src="src/layout.js"></script>
+    <script src="src/clipboard.js"></script>
+    <script src="src/hammer-draggable.js"></script>
+    <script src="src/map-model.js?v=2"></script>
+    <script src="src/map-toolbar-widget.js"></script>
+    <script src="src/link-edit-widget.js"></script>
+    <script src="src/image-drop-widget.js"></script>
+    <script src="src/dom-map-view.js"></script>
+    <script src="src/dom-map-widget.js"></script>
+
+    <script>
+        function updateStatus(msg) {
+            document.getElementById('status').textContent = 'Status: ' + msg;
+            console.log('STATUS:', msg);
+        }
+
+        var mindMapData = {
+            id: 1,
+            title: 'My Mind Map',
+            formatVersion: 3,
+            attr: {
+                created: new Date().toISOString()
+            }
+        };
+
+        var container = jQuery('#container');
+        var idea = MAPJS.content(mindMapData);
+        var mapModel = new MAPJS.MapModel(MAPJS.DOMRender.layoutCalculator);
+
+        container.domMapWidget(console, mapModel, false);
+        jQuery('body').mapToolbarWidget(mapModel);
+        mapModel.setIdea(idea);
+        mapModel.selectNode(1);
+
+        // Image counter for unique filenames
+        var imageCounter = 0;
+
+        // Math rendering
+        function renderAllMath() {
+            jQuery('span[data-mapjs-role=title]').each(function() {
+                var span = jQuery(this);
+                var text = span.text();
+                if (text.indexOf('$') !== -1 && !span.find('.katex').length) {
+                    try {
+                        renderMathInElement(span[0], {
+                            delimiters: [
+                                {left: '$$', right: '$$', display: true},
+                                {left: '$', right: '$', display: false}
+                            ],
+                            throwOnError: false
+                        });
+                    } catch (e) {
+                        console.error('KaTeX error:', e);
+                    }
+                }
+            });
+
+            // Also render images
+            renderAllImages();
+
+            // Mark truncated nodes for fade effect
+            markTruncatedNodes();
+        }
+
+        // Detect and mark nodes with overflow
+        function markTruncatedNodes() {
+            jQuery('.mapjs-node').each(function() {
+                var node = this;
+                var $node = jQuery(node);
+                // Check if content overflows
+                if (node.scrollHeight > node.clientHeight + 5) {
+                    $node.addClass('truncated');
+                } else {
+                    $node.removeClass('truncated');
+                }
+            });
+        }
+
+        // Render images in nodes
+        function renderAllImages() {
+            jQuery('.mapjs-node').each(function() {
+                var node = jQuery(this);
+                var nodeId = node.attr('data-nodeid');
+
+                if (!nodeId) return;
+
+                // Get node data from the actual idea (data model)
+                var nodeData = idea.findSubIdeaById(nodeId) || (nodeId == idea.id ? idea : null);
+                if (!nodeData) return;
+
+                // Get image attribute from the data model
+                var imageAttr = nodeData.getAttr('image');
+                if (!imageAttr || !imageAttr.data) {
+                    // Remove image if it was deleted
+                    node.find('.node-image').remove();
+                    return;
+                }
+
+                // Check if image already rendered
+                var existingImg = node.find('.node-image');
+                if (existingImg.length > 0) {
+                    // Update existing image if data changed
+                    if (existingImg.attr('src') !== imageAttr.data) {
+                        existingImg.attr('src', imageAttr.data);
+                    }
+                    return;
+                }
+
+                // Add new image
+                var img = jQuery('<img>')
+                    .addClass('node-image')
+                    .attr('src', imageAttr.data);
+
+                // Insert after title
+                node.find('span[data-mapjs-role=title]').after(img);
+            });
+        }
+
+        mapModel.addEventListener('nodeCreated', function() { setTimeout(renderAllMath, 100); });
+        mapModel.addEventListener('nodeTitleChanged', function() { setTimeout(renderAllMath, 100); });
+        mapModel.addEventListener('nodeAttrChanged', function() { setTimeout(renderAllMath, 100); });
+        mapModel.addEventListener('inputEnabledChanged', function(enabled) {
+            if (enabled) setTimeout(renderAllMath, 150);
+        });
+
+        // ============================================================
+        // CROSS-TAB CLIPBOARD SUPPORT
+        // ============================================================
+
+        // Override mapModel.copy to also save to system clipboard
+        var originalCopy = mapModel.copy;
+        mapModel.copy = function(source) {
+            // Call original copy (saves to internal clipboard)
+            originalCopy.call(this, source);
+
+            // Also save to system clipboard for cross-tab support
+            try {
+                var activeNodeIds = [];
+                mapModel.applyToActivated(function (nodeId) {
+                    activeNodeIds.push(nodeId);
+                });
+
+                var clonedNodes = idea.cloneMultiple(activeNodeIds);
+
+                var clipboardData = JSON.stringify({
+                    type: 'mindmap-node',
+                    version: '1.0',
+                    data: clonedNodes
+                });
+
+                navigator.clipboard.writeText(clipboardData).then(function() {
+                    console.log('Node copied to system clipboard');
+                    updateStatus('✓ Copied (works across tabs!)');
+                }).catch(function(e) {
+                    console.log('System clipboard write failed:', e);
+                });
+            } catch (e) {
+                console.log('Copy to system clipboard error:', e);
+            }
+        };
+
+        // Override mapModel.paste to also check system clipboard
+        var originalPaste = mapModel.paste;
+        mapModel.paste = function(source) {
+            // Try to read from system clipboard first
+            if (navigator.clipboard && navigator.clipboard.readText) {
+                navigator.clipboard.readText().then(function(clipText) {
+                    try {
+                        // Check if it's our mindmap data
+                        if (clipText && clipText.indexOf('"type":"mindmap-node"') !== -1) {
+                            var clipData = JSON.parse(clipText);
+
+                            if (clipData.type === 'mindmap-node' && clipData.data) {
+                                console.log('Pasting from system clipboard (cross-tab)');
+                                updateStatus('✓ Pasted from system clipboard!');
+
+                                // Get the selected node (or use root if none selected)
+                                var selectedId = mapModel.getSelectedNodeId() || idea.id;
+
+                                // Use MapJS paste functionality
+                                var result = idea.pasteMultiple(selectedId, clipData.data);
+                                if (result && result[0]) {
+                                    mapModel.selectNode(result[0]);
+                                }
+
+                                // Re-render to show images
+                                setTimeout(renderAllMath, 100);
+                                return;
+                            }
+                        }
+                    } catch (e) {
+                        console.log('System clipboard parse error:', e);
+                    }
+
+                    // If system clipboard doesn't have our data, use internal clipboard
+                    console.log('Using internal clipboard');
+                    originalPaste.call(mapModel, source);
+                }).catch(function(e) {
+                    console.log('System clipboard read failed, using internal:', e);
+                    // Fall back to internal clipboard
+                    originalPaste.call(mapModel, source);
+                });
+            } else {
+                // Browser doesn't support clipboard API, use internal
+                originalPaste.call(mapModel, source);
+            }
+        };
+
+        // Handle cross-tab paste
+        function handleCrossTabPaste(e) {
+            // Don't interfere if we're in the editor popup
+            if (document.getElementById('editorModal').classList.contains('show')) {
+                return;
+            }
+
+            try {
+                var clipText = e.originalEvent ? e.originalEvent.clipboardData.getData('text/plain') : e.clipboardData.getData('text/plain');
+
+                // Check if it's our mindmap data
+                if (clipText && clipText.indexOf('"type":"mindmap-node"') !== -1) {
+                    e.preventDefault();
+                    e.stopPropagation();
+
+                    var clipData = JSON.parse(clipText);
+
+                    if (clipData.type === 'mindmap-node' && clipData.data) {
+                        console.log('Pasting from system clipboard (cross-tab)');
+                        updateStatus('✓ Pasted from system clipboard!');
+
+                        // Get the selected node (or use root if none selected)
+                        var selectedId = mapModel.getSelectedNodeId() || idea.id;
+
+                        // Use MapJS paste functionality
+                        var result = idea.pasteMultiple(selectedId, clipData.data);
+                        if (result && result[0]) {
+                            mapModel.selectNode(result[0]);
+                        }
+
+                        // Re-render to show images
+                        setTimeout(renderAllMath, 100);
+
+                        // Refocus container
+                        container.focus();
+                        return true;
+                    }
+                }
+            } catch (err) {
+                console.log('Paste error:', err);
+            }
+
+            return false;
+        }
+
+        // Listen to paste on both container and document
+        container.on('paste', handleCrossTabPaste);
+
+        // Also listen on document body for cases when container is not focused
+        jQuery(document).on('paste', function(e) {
+            if (handleCrossTabPaste(e)) {
+                // Successfully pasted mindmap data, ensure container is focused
+                container.focus();
+            }
+        });
+
+        // ============================================================
+        // POPUP EDITOR WITH IMAGE SUPPORT
+        // ============================================================
+
+        var currentEditingNodeId = null;
+        var currentImageData = null;
+
+        // Override editNode
+        mapModel.editNode = function(source, shouldSelectAll, editingNew) {
+            var nodeId = mapModel.getSelectedNodeId();
+            if (nodeId) {
+                openEditor(nodeId);
+                return true;
+            }
+            return false;
+        };
+
+        function openEditor(nodeId) {
+            currentEditingNodeId = nodeId;
+            currentImageData = null;
+
+            // Get current node from the idea (data model), not just layout
+            var nodeData = idea.findSubIdeaById(nodeId) || idea;
+            var currentText = nodeData ? nodeData.title : '';
+
+            // Get current image if exists (from the actual data)
+            var imageAttr = nodeData.getAttr('image');
+            if (imageAttr) {
+                currentImageData = imageAttr;
+            }
+
+            // Populate editor
+            var textarea = document.getElementById('editorTextarea');
+            textarea.value = currentText;
+
+            // Show image if exists
+            if (currentImageData) {
+                showImagePreview(currentImageData.data);
+            } else {
+                clearImagePreview();
+            }
+
+            // Show modal
+            document.getElementById('editorModal').classList.add('show');
+
+            setTimeout(function() {
+                textarea.focus();
+            }, 100);
+
+            updatePreview();
+            updateStatus('Editing node ' + nodeId);
+        }
+
+        function closeEditor() {
+            document.getElementById('editorModal').classList.remove('show');
+
+            // Keep the node selected and refocus the container
+            var nodeToSelect = currentEditingNodeId;
+
+            currentEditingNodeId = null;
+            currentImageData = null;
+            clearImagePreview();
+            updateStatus('Ready');
+
+            // Refocus the container and keep the node selected
+            setTimeout(function() {
+                if (nodeToSelect) {
+                    mapModel.selectNode(nodeToSelect);
+                }
+                container.focus();
+            }, 100);
+        }
+
+        function saveEditor() {
+            if (currentEditingNodeId) {
+                var newText = document.getElementById('editorTextarea').value;
+
+                // Update title
+                mapModel.updateTitle(currentEditingNodeId, newText);
+
+                // Update image using the proper API
+                if (currentImageData) {
+                    // Use idea.updateAttr to properly save to the data model
+                    idea.updateAttr(currentEditingNodeId, 'image', currentImageData);
+                    console.log('Image saved to node', currentEditingNodeId);
+                } else {
+                    // Remove image if cleared
+                    idea.updateAttr(currentEditingNodeId, 'image', false);
+                    console.log('Image removed from node', currentEditingNodeId);
+                }
+
+                updateStatus('✓ Node updated');
+            }
+
+            closeEditor();
+        }
+
+        // Paste image from clipboard
+        async function pasteImageFromClipboard() {
+            try {
+                const clipboardItems = await navigator.clipboard.read();
+
+                for (const item of clipboardItems) {
+                    for (const type of item.types) {
+                        if (type.startsWith('image/')) {
+                            const blob = await item.getType(type);
+                            await processImageBlob(blob);
+                            return;
+                        }
+                    }
+                }
+
+                updateStatus('No image in clipboard');
+            } catch (err) {
+                console.error('Clipboard error:', err);
+                updateStatus('⚠️ Clipboard access denied. Try Ctrl+V instead.');
+            }
+        }
+
+        // Handle Ctrl+V in editor
+        document.getElementById('editorTextarea').addEventListener('paste', async function(e) {
+            const items = e.clipboardData.items;
+
+            for (const item of items) {
+                if (item.type.startsWith('image/')) {
+                    e.preventDefault();
+                    const blob = item.getAsFile();
+                    await processImageBlob(blob);
+                    break;
+                }
+            }
+        });
+
+        async function processImageBlob(blob) {
+            const reader = new FileReader();
+
+            reader.onload = function(e) {
+                const base64 = e.target.result;
+
+                // Generate unique filename
+                imageCounter++;
+                const timestamp = new Date().toISOString().slice(0, 19).replace(/[:.]/g, '-');
+                const filename = `img-${timestamp}-${String(imageCounter).padStart(3, '0')}.png`;
+
+                // Create image metadata
+                currentImageData = {
+                    filename: filename,
+                    data: base64,
+                    timestamp: new Date().toISOString(),
+                    size: blob.size
+                };
+
+                showImagePreview(base64);
+                updatePreview();
+                updateStatus('✓ Image pasted');
+            };
+
+            reader.readAsDataURL(blob);
+        }
+
+        function showImagePreview(base64) {
+            const preview = document.getElementById('imagePreview');
+            preview.innerHTML = '<img src="' + base64 + '">';
+            document.getElementById('removeImageBtn').style.display = 'block';
+        }
+
+        function clearImagePreview() {
+            document.getElementById('imagePreview').innerHTML = '';
+            document.getElementById('removeImageBtn').style.display = 'none';
+        }
+
+        function removeImage() {
+            currentImageData = null;
+            clearImagePreview();
+            updatePreview();
+            updateStatus('Image removed');
+        }
+
+        // Update preview
+        document.getElementById('editorTextarea').addEventListener('input', updatePreview);
+
+        function updatePreview() {
+            var text = document.getElementById('editorTextarea').value;
+            var preview = document.getElementById('editorPreview');
+
+            preview.innerHTML = '';
+
+            if (text) {
+                // First, render markdown (handles bullets, code blocks, etc.)
+                try {
+                    var markdownHTML = marked.parse(text, {
+                        breaks: true,  // Convert line breaks to <br>
+                        gfm: true      // GitHub Flavored Markdown
+                    });
+                    preview.innerHTML = markdownHTML;
+                } catch (e) {
+                    console.error('Markdown error:', e);
+                    preview.textContent = text;
+                }
+
+                // Then, render math on top of the markdown HTML
+                if (text.indexOf('$') !== -1) {
+                    try {
+                        renderMathInElement(preview, {
+                            delimiters: [
+                                {left: '$$', right: '$$', display: true},
+                                {left: '$', right: '$', display: false}
+                            ],
+                            throwOnError: false
+                        });
+                    } catch (e) {
+                        console.error('Math preview error:', e);
+                    }
+                }
+            }
+
+            if (currentImageData) {
+                var img = document.createElement('img');
+                img.src = currentImageData.data;
+                img.className = 'node-image';
+                preview.appendChild(img);
+            }
+
+            if (!text && !currentImageData) {
+                preview.textContent = 'Preview will appear here...';
+            }
+        }
+
+        // Keyboard shortcuts
+        document.getElementById('editorTextarea').addEventListener('keydown', function(e) {
+            if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                e.preventDefault();
+                saveEditor();
+            }
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                closeEditor();
+            }
+        });
+
+        document.getElementById('editorModal').addEventListener('click', function(e) {
+            if (e.target === this) {
+                closeEditor();
+            }
+        });
+
+        // ============================================================
+        // SAVE TO JSON (with File System Access API support)
+        // ============================================================
+
+        var currentFileHandle = null;
+        var currentFileName = 'Untitled.mup';
+
+        function updateFileDisplay(name) {
+            currentFileName = name;
+            document.getElementById('currentFileName').textContent = name;
+            document.getElementById('filePathDisplay').title = name;
+        }
+
+        // Check if File System Access API is supported
+        var hasFileSystemAccess = 'showSaveFilePicker' in window;
+
+        async function saveToJSON() {
+            try {
+                var data = JSON.stringify(idea, null, 2);
+
+                // If we have a file handle, save directly to it
+                if (hasFileSystemAccess && currentFileHandle) {
+                    try {
+                        const writable = await currentFileHandle.createWritable();
+                        await writable.write(data);
+                        await writable.close();
+                        updateStatus('✓ Saved to ' + currentFileName);
+                        return;
+                    } catch (err) {
+                        // Permission denied or file moved - fall through to Save As
+                        console.log('Direct save failed, using Save As:', err);
+                        currentFileHandle = null;
+                    }
+                }
+
+                // No file handle - use Save As
+                await saveAsJSON();
+            } catch (e) {
+                updateStatus('✗ Error: ' + e.message);
+            }
+        }
+
+        async function saveAsJSON() {
+            try {
+                var data = JSON.stringify(idea, null, 2);
+
+                if (hasFileSystemAccess) {
+                    // Use File System Access API
+                    try {
+                        const handle = await window.showSaveFilePicker({
+                            suggestedName: currentFileName,
+                            types: [{
+                                description: 'MindMup Files',
+                                accept: { 'application/json': ['.mup', '.json'] }
+                            }]
+                        });
+
+                        const writable = await handle.createWritable();
+                        await writable.write(data);
+                        await writable.close();
+
+                        // Remember the handle for future saves
+                        currentFileHandle = handle;
+                        updateFileDisplay(handle.name);
+                        updateStatus('✓ Saved as ' + handle.name);
+                        return;
+                    } catch (err) {
+                        if (err.name === 'AbortError') {
+                            updateStatus('Save cancelled');
+                            return;
+                        }
+                        // Fall through to legacy download
+                        console.log('File picker failed, using download:', err);
+                    }
+                }
+
+                // Fallback: legacy download approach
+                var blob = new Blob([data], { type: 'application/json' });
+                var url = URL.createObjectURL(blob);
+                var a = document.createElement('a');
+                a.href = url;
+                a.download = currentFileName;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                updateStatus('✓ Downloaded as ' + currentFileName);
+            } catch (e) {
+                updateStatus('✗ Error: ' + e.message);
+            }
+        }
+
+        // ============================================================
+        // EXPORT TO ZIP with separate image files
+        // ============================================================
+
+        async function exportToZIP() {
+            try {
+                updateStatus('Creating ZIP...');
+
+                const zip = new JSZip();
+                const imagesFolder = zip.folder('images');
+
+                // Clone the idea to modify it
+                var exportData = JSON.parse(JSON.stringify(idea));
+
+                // Extract images and replace with references
+                var imageMap = {};
+
+                function processNode(node) {
+                    if (node.attr && node.attr.image) {
+                        var imgData = node.attr.image;
+                        var filename = imgData.filename;
+
+                        // Extract base64 data
+                        var base64Data = imgData.data.split(',')[1];
+
+                        // Add to ZIP
+                        imagesFolder.file(filename, base64Data, {base64: true});
+
+                        // Replace with file reference
+                        node.attr.image = {
+                            filename: filename,
+                            path: 'images/' + filename,
+                            timestamp: imgData.timestamp,
+                            size: imgData.size
+                        };
+
+                        imageMap[filename] = true;
+                    }
+
+                    if (node.ideas) {
+                        Object.keys(node.ideas).forEach(function(key) {
+                            processNode(node.ideas[key]);
+                        });
+                    }
+                }
+
+                processNode(exportData);
+
+                // Add metadata for AI parsing
+                exportData.export = {
+                    version: '1.0',
+                    timestamp: new Date().toISOString(),
+                    images: Object.keys(imageMap),
+                    structure: 'mindmap.mup contains references, images/ contains PNG files'
+                };
+
+                // Add mindmap.mup
+                zip.file('mindmap.mup', JSON.stringify(exportData, null, 2));
+
+                // Add README for AI
+                var readme = `# Mind Map Export
+
+This ZIP contains:
+- mindmap.mup: Main mind map data with image references
+- images/: Folder with image files
+
+## Structure for AI Parsing
+
+The mindmap.mup is JSON with this structure:
+- id: unique node identifier
+- title: node text (may contain LaTeX math like $E=mc^2$)
+- ideas: object with child nodes (positive keys = right, negative = left)
+- attr.image: object with filename, path, timestamp, size
+
+## Images
+
+Images are referenced in nodes via attr.image.path
+All image files are in the images/ folder with unique timestamped names.
+
+Generated: ${new Date().toISOString()}
+`;
+                zip.file('README.md', readme);
+
+                // Generate ZIP
+                const content = await zip.generateAsync({type: 'blob'});
+
+                // Download
+                var url = URL.createObjectURL(content);
+                var a = document.createElement('a');
+                a.href = url;
+                var timestamp = new Date().toISOString().slice(0, 19).replace(/:/g, '-');
+                a.download = 'mindmap-' + timestamp + '.zip';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+
+                updateStatus('✓ Exported ZIP with ' + Object.keys(imageMap).length + ' images');
+            } catch (e) {
+                updateStatus('✗ Export error: ' + e.message);
+                console.error('Export error:', e);
+            }
+        }
+
+        // ============================================================
+        // LOAD from file (JSON or ZIP)
+        // ============================================================
+
+        async function loadFromFile(event) {
+            var file = event.target.files[0];
+            if (!file) return;
+
+            updateStatus('Loading ' + file.name + '...');
+
+            if (file.name.endsWith('.zip')) {
+                await loadFromZIP(file);
+            } else {
+                loadFromJSON(file);
+            }
+
+            event.target.value = '';
+        }
+
+        function loadFromJSON(file) {
+            var reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    var loadedData = JSON.parse(e.target.result);
+                    idea = MAPJS.content(loadedData);
+                    mapModel.setIdea(idea);
+                    mapModel.selectNode(loadedData.id || 1);
+
+                    // Update file display (clear handle since we loaded via file input)
+                    currentFileHandle = null;
+                    updateFileDisplay(file.name);
+
+                    setTimeout(function() {
+                        renderAllMath();
+                        updateStatus('✓ Loaded ' + file.name);
+                    }, 200);
+                } catch (err) {
+                    updateStatus('✗ Error: ' + err.message);
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        async function loadFromZIP(file) {
+            try {
+                const zip = await JSZip.loadAsync(file);
+
+                // Read mindmap.mup
+                const mupFile = zip.file('mindmap.mup');
+                if (!mupFile) {
+                    throw new Error('No mindmap.mup found in ZIP');
+                }
+
+                const mupContent = await mupFile.async('string');
+                var loadedData = JSON.parse(mupContent);
+
+                // Load images back as base64
+                function processNode(node) {
+                    if (node.attr && node.attr.image && node.attr.image.path) {
+                        var imagePath = node.attr.image.path;
+                        var imageFile = zip.file(imagePath);
+
+                        if (imageFile) {
+                            // This is async, but we'll handle it
+                            imageFile.async('base64').then(function(base64) {
+                                node.attr.image.data = 'data:image/png;base64,' + base64;
+                                renderAllMath();
+                            });
+                        }
+                    }
+
+                    if (node.ideas) {
+                        Object.keys(node.ideas).forEach(function(key) {
+                            processNode(node.ideas[key]);
+                        });
+                    }
+                }
+
+                processNode(loadedData);
+
+                idea = MAPJS.content(loadedData);
+                mapModel.setIdea(idea);
+                mapModel.selectNode(loadedData.id || 1);
+
+                // Update file display - use .mup extension for saving
+                currentFileHandle = null;
+                var mupName = file.name.replace(/\.zip$/i, '.mup');
+                updateFileDisplay(mupName);
+
+                setTimeout(function() {
+                    renderAllMath();
+                    updateStatus('✓ Loaded ZIP: ' + file.name);
+                }, 500);
+
+            } catch (err) {
+                updateStatus('✗ ZIP error: ' + err.message);
+                console.error('ZIP error:', err);
+            }
+        }
+
+        // Drag & drop
+        container.on('dragover', function(e) {
+            e.preventDefault();
+            jQuery(this).addClass('drag-over');
+        });
+        container.on('dragleave', function(e) {
+            e.preventDefault();
+            jQuery(this).removeClass('drag-over');
+        });
+        container.on('drop', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            jQuery(this).removeClass('drag-over');
+            var files = e.originalEvent.dataTransfer.files;
+            if (files.length > 0) {
+                var file = files[0];
+                if (file.name.match(/\.(mup|json|zip)$/i)) {
+                    if (file.name.endsWith('.zip')) {
+                        loadFromZIP(file);
+                    } else {
+                        loadFromJSON(file);
+                    }
+                }
+            }
+        });
+
+        // Markdown export (same as before)
+        function exportToMarkdown() {
+            try {
+                var markdown = generateMarkdown(idea, 0);
+                var blob = new Blob([markdown], { type: 'text/markdown' });
+                var url = URL.createObjectURL(blob);
+                var a = document.createElement('a');
+                a.href = url;
+                var timestamp = new Date().toISOString().slice(0, 19).replace(/:/g, '-');
+                a.download = 'mindmap-' + timestamp + '.md';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                updateStatus('✓ Exported to Markdown');
+            } catch (e) {
+                updateStatus('✗ Export error: ' + e.message);
+            }
+        }
+
+        function generateMarkdown(node, level) {
+            var indent = '  '.repeat(level);
+            var marker = level === 0 ? '# ' : '- ';
+            var md = indent + marker + node.title + '\n';
+
+            if (node.attr && node.attr.image) {
+                md += indent + '  ![Image](' + (node.attr.image.path || 'embedded') + ')\n';
+            }
+
+            if (node.ideas) {
+                var keys = Object.keys(node.ideas).map(Number).sort(function(a, b) {
+                    return Math.abs(a) - Math.abs(b);
+                });
+                keys.forEach(function(key) {
+                    md += generateMarkdown(node.ideas[key], level + 1);
+                });
+            }
+            return md;
+        }
+
+        // ============================================================
+        // SEARCH FUNCTIONALITY
+        // ============================================================
+
+        var searchResults = [];
+        var currentSearchIndex = -1;
+
+        function handleSearchKeydown(event) {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                searchNodes();
+            }
+            if (event.key === 'Escape') {
+                clearSearch();
+            }
+        }
+
+        function searchNodes() {
+            var query = document.getElementById('searchInput').value.trim();
+
+            if (!query) {
+                clearSearch();
+                updateStatus('Enter search query');
+                return;
+            }
+
+            // Clear previous search
+            clearSearchHighlights();
+            searchResults = [];
+            currentSearchIndex = -1;
+
+            // Search using idea.find() - case insensitive
+            var lowerQuery = query.toLowerCase();
+            var matchingNodes = idea.find(function(node) {
+                return node.title && node.title.toLowerCase().indexOf(lowerQuery) !== -1;
+            });
+
+            searchResults = matchingNodes || [];
+
+            if (searchResults.length === 0) {
+                updateSearchInfo('No matches found');
+                updateStatus('No matches for "' + query + '"');
+                document.getElementById('prevBtn').disabled = true;
+                document.getElementById('nextBtn').disabled = true;
+                return;
+            }
+
+            // Highlight all matches
+            highlightSearchResults();
+
+            // Select first result
+            currentSearchIndex = 0;
+            navigateToCurrentResult();
+
+            updateSearchInfo((currentSearchIndex + 1) + ' / ' + searchResults.length);
+            updateStatus('Found ' + searchResults.length + ' matches for "' + query + '"');
+
+            // Enable navigation buttons
+            document.getElementById('prevBtn').disabled = false;
+            document.getElementById('nextBtn').disabled = false;
+        }
+
+        function navigateSearch(direction) {
+            if (searchResults.length === 0) return;
+
+            currentSearchIndex += direction;
+
+            // Wrap around
+            if (currentSearchIndex < 0) {
+                currentSearchIndex = searchResults.length - 1;
+            } else if (currentSearchIndex >= searchResults.length) {
+                currentSearchIndex = 0;
+            }
+
+            navigateToCurrentResult();
+            updateSearchInfo((currentSearchIndex + 1) + ' / ' + searchResults.length);
+        }
+
+        function navigateToCurrentResult() {
+            if (currentSearchIndex < 0 || currentSearchIndex >= searchResults.length) return;
+
+            var currentNode = searchResults[currentSearchIndex];
+
+            // Expand all ancestors to make node visible
+            expandPathToNode(currentNode.id);
+
+            // Remove current highlight from all
+            jQuery('.mapjs-node').removeClass('search-current');
+
+            // Select and highlight current node
+            mapModel.selectNode(currentNode.id);
+
+            // Add current highlight (wait a bit for expand to complete)
+            setTimeout(function() {
+                var nodeElement = jQuery('.mapjs-node[data-nodeid="' + currentNode.id + '"]');
+                nodeElement.addClass('search-current');
+
+                // Scroll into view if needed
+                if (nodeElement.length > 0) {
+                    nodeElement[0].scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'center',
+                        inline: 'center'
+                    });
+                }
+            }, 100);
+        }
+
+        function expandPathToNode(nodeId) {
+            // Get the path from root to this node
+            var path = idea.calculatePath(nodeId);
+
+            if (!path) return;
+
+            // Expand all ancestors in the path
+            path.forEach(function(ancestor) {
+                if (ancestor.getAttr('collapsed')) {
+                    idea.updateAttr(ancestor.id, 'collapsed', false);
+                }
+            });
+
+            // Also check the node itself (though we usually want to see its children)
+            var node = idea.findSubIdeaById(nodeId) || idea;
+            if (node && node.getAttr('collapsed')) {
+                idea.updateAttr(nodeId, 'collapsed', false);
+            }
+        }
+
+        function highlightSearchResults() {
+            // First, expand all paths to make nodes visible
+            searchResults.forEach(function(node) {
+                expandPathToNode(node.id);
+            });
+
+            // Then highlight them (wait a bit for expand to complete)
+            setTimeout(function() {
+                searchResults.forEach(function(node) {
+                    var nodeElement = jQuery('.mapjs-node[data-nodeid="' + node.id + '"]');
+                    nodeElement.addClass('search-match');
+                });
+            }, 100);
+        }
+
+        function clearSearchHighlights() {
+            jQuery('.mapjs-node').removeClass('search-match search-current');
+        }
+
+        function clearSearch() {
+            clearSearchHighlights();
+            searchResults = [];
+            currentSearchIndex = -1;
+            document.getElementById('searchInput').value = '';
+            updateSearchInfo('');
+            document.getElementById('prevBtn').disabled = true;
+            document.getElementById('nextBtn').disabled = true;
+            updateStatus('Search cleared');
+        }
+
+        function updateSearchInfo(text) {
+            document.getElementById('searchInfo').textContent = text;
+        }
+
+        // Clear search highlights when nodes change
+        mapModel.addEventListener('nodeCreated', clearSearch);
+        mapModel.addEventListener('nodeRemoved', function() {
+            if (searchResults.length > 0) {
+                // Re-run the current search
+                var query = document.getElementById('searchInput').value;
+                if (query) {
+                    searchNodes();
+                }
+            }
+        });
+
+        // ============================================================
+        // NODE DISPLAY MODE TOGGLE
+        // ============================================================
+
+        var isCompactMode = true;
+
+        function toggleNodeMode() {
+            isCompactMode = !isCompactMode;
+            var btn = document.getElementById('nodeModeBtn');
+
+            if (isCompactMode) {
+                container.removeClass('expanded-nodes');
+                btn.textContent = '📐 Compact Nodes';
+                updateStatus('Compact mode: nodes have limited height');
+            } else {
+                container.addClass('expanded-nodes');
+                btn.textContent = '📏 Expanded Nodes';
+                updateStatus('Expanded mode: nodes show full content');
+            }
+
+            // Re-check truncation after mode change
+            setTimeout(markTruncatedNodes, 100);
+        }
+
+        // ============================================================
+        // KEYBOARD SHORTCUTS
+        // ============================================================
+
+        document.addEventListener('keydown', function(e) {
+            // Ctrl+S / Cmd+S to save
+            if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+                e.preventDefault();
+                saveToJSON();
+            }
+        });
+
+        // ============================================================
+        // INITIALIZATION
+        // ============================================================
+
+        // Initial render
+        setTimeout(function() {
+            renderAllMath();
+            container.focus();
+            updateStatus('Ready! Space to edit, Ctrl+S to save, Ctrl+V to paste images.');
+        }, 300);
+
+        window.mapModel = mapModel;
+        window.idea = idea;
+        window.renderMath = renderAllMath;
+        window.searchNodes = searchNodes;
+        window.clearSearch = clearSearch;
+        window.toggleNodeMode = toggleNodeMode;
+        window.saveToJSON = saveToJSON;
+        window.saveAsJSON = saveAsJSON;
+
+        console.log('========================================');
+        console.log('Mind Map with Images ready!');
+        console.log('Paste images with Ctrl+V in editor');
+        console.log('Export to ZIP for AI-readable format');
+        console.log('Search with Ctrl+F or search box');
+        console.log('========================================');
+    </script>
+</body>
+</html>
